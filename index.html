@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Archivo Personal — Notas y Fragmentos</title>
+  <style>
+    /* =========================================
+       VARIABLES Y RESET (Estética Oscura Literaria)
+       ========================================= */
+    :root {
+      --bg-obsidian: #0b0a0c;
+      --bg-surface: #141216;
+      --bg-card: #1a171d;
+      --bg-card-hover: #221e26;
+      --border-subtle: rgba(212, 184, 134, 0.14);
+      --border-accent: rgba(158, 42, 59, 0.55);
+      --crimson: #9e2a3b;
+      --crimson-glow: rgba(158, 42, 59, 0.35);
+      --gold: #d4b886;
+      --gold-dim: #9e8a67;
+      --text-main: #e8e2d9;
+      --text-muted: #9a9289;
+      --font-serif: "Georgia", "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      --transition-smooth: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: var(--bg-obsidian);
+      color: var(--text-main);
+      font-family: var(--font-serif);
+      overflow-x: hidden;
+      line-height: 1.65;
+    }
+
+    /* Fondo ambiental con viñeta y canvas de partículas */
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 25%, rgba(6, 5, 7, 0.85) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* =========================================
+       PANTALLA INICIAL (PORTADA / SELLO)
+       ========================================= */
+    #entry-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      background: radial-gradient(circle at 50% 45%, #171319 0%, #09080a 75%);
+      transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.8s ease, transform 0.8s ease;
+    }
+
+    #entry-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+
+    .entry-frame {
+      border: 1px solid var(--border-subtle);
+      padding: 3.2rem 2.5rem;
+      max-width: 460px;
+      width: 100%;
+      text-align: center;
+      position: relative;
+      background: rgba(18, 15, 20, 0.7);
+      backdrop-filter: blur(8px);
+      border-radius: 6px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .entry-frame::before, .entry-frame::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--gold-dim);
+      border-style: solid;
+      pointer-events: none;
+    }
+
+    .entry-frame::before {
+      top: 10px;
+      left: 10px;
+      border-width: 1px 0 0 1px;
+    }
+
+    .entry-frame::after {
+      bottom: 10px;
+      right: 10px;
+      border-width: 0 1px 1px 0;
+    }
+
+    .entry-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      margin-bottom: 1.2rem;
+      display: block;
+    }
+
+    .entry-title {
+      font-size: clamp(1.9rem, 5vw, 2.5rem);
+      font-weight: normal;
+      color: var(--text-main);
+      letter-spacing: 0.04em;
+      margin-bottom: 0.8rem;
+    }
+
+    .entry-subtitle {
+      font-size: 0.98rem;
+      color: var(--text-muted);
+      font-style: italic;
+      margin-bottom: 2.2rem;
+    }
+
+    .btn-primary {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      background: transparent;
+      border: 1px solid var(--crimson);
+      padding: 0.95rem 2.2rem;
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: var(--transition-smooth);
+    }
+
+    .btn-primary::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--crimson);
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: -1;
+    }
+
+    .btn-primary:hover::before,
+    .btn-primary:focus-visible::before {
+      transform: translateY(0);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 0 24px var(--crimson-glow);
+      border-color: #c23b4f;
+    }
+
+    /* =========================================
+       CONTENEDOR PRINCIPAL
+       ========================================= */
+    .app-container {
+      position: relative;
+      z-index: 2;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.9s ease 0.25s, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+    }
+
+    .app-container.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Cabecera y Contador */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1.2rem;
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .identity-block .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .identity-block h1 {
+      font-size: clamp(1.7rem, 4vw, 2.3rem);
+      font-weight: normal;
+      color: var(--text-main);
+      letter-spacing: 0.02em;
+    }
+
+    .identity-meta {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    .progress-widget {
+      min-width: 210px;
+      text-align: right;
+    }
+
+    .progress-label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+      margin-bottom: 0.45rem;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--crimson), var(--gold));
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* =========================================
+       CUADRÍCULA DE TARJETAS / ÍNDICE
+       ========================================= */
+    .grid-intro {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      font-style: italic;
+      margin-bottom: 1.5rem;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 1.1rem;
+      margin-bottom: 2.2rem;
+    }
+
+    .archive-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 1.5rem 1.3rem;
+      text-align: left;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: var(--transition-smooth);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 150px;
+    }
+
+    .archive-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--crimson);
+      transform: scaleY(0);
+      transform-origin: bottom;
+      transition: transform 0.35s ease;
+    }
+
+    .archive-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      transform: translateY(-4px);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .archive-card:hover::before {
+      transform: scaleY(1);
+    }
+
+    .archive-card.discovered {
+      border-color: rgba(212, 184, 134, 0.35);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .card-index {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--gold-dim);
+      letter-spacing: 0.14em;
+    }
+
+    .card-status {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 0.2rem 0.45rem;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+      transition: var(--transition-smooth);
+    }
+
+    .archive-card.discovered .card-status {
+      color: var(--gold);
+      border-color: rgba(212, 184, 134, 0.4);
+      background: rgba(212, 184, 134, 0.08);
+    }
+
+    .card-title {
+      font-size: 1.2rem;
+      font-weight: normal;
+      color: var(--text-main);
+      margin-bottom: 0.3rem;
+    }
+
+    .card-hint {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    /* =========================================
+       BOTÓN DE CIERRE (SE DESBLOQUEA AL 100%)
+       ========================================= */
+    .epilogue-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.8rem;
+      border: 1px dashed var(--border-subtle);
+      border-radius: 6px;
+      background: rgba(20, 18, 22, 0.55);
+      text-align: center;
+      transition: var(--transition-smooth);
+    }
+
+    .epilogue-bar.unlocked {
+      border-style: solid;
+      border-color: rgba(212, 184, 134, 0.45);
+      background: linear-gradient(145deg, rgba(26, 21, 28, 0.9), rgba(158, 42, 59, 0.12));
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    .epilogue-text {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .epilogue-bar.unlocked .epilogue-text {
+      color: var(--gold);
+    }
+
+    #btn-epilogue {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .epilogue-bar.unlocked #btn-epilogue {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* =========================================
+       MODAL / PANEL DE LECTURA ANIMADO
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(5, 4, 6, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      max-width: 620px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 2.4rem 2rem;
+      position: relative;
+      transform: translateY(24px) scale(0.97);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-backdrop.open .modal-panel {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 1.1rem;
+      right: 1.1rem;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      width: 34px;
+      height: 34px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .modal-close:hover {
+      color: var(--text-main);
+      border-color: var(--crimson);
+      background: rgba(158, 42, 59, 0.18);
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      margin-bottom: 0.5rem;
+    }
+
+    .modal-title {
+      font-size: clamp(1.6rem, 4vw, 2.1rem);
+      font-weight: normal;
+      color: var(--gold);
+      margin-bottom: 1.2rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-body p {
+      font-size: 1.03rem;
+      color: var(--text-main);
+      margin-bottom: 1.1rem;
+      text-align: left;
+    }
+
+    .modal-quote {
+      border-left: 2px solid var(--crimson);
+      padding: 0.6rem 0 0.6rem 1.1rem;
+      margin: 1.4rem 0;
+      font-style: italic;
+      color: var(--text-muted);
+      background: rgba(158, 42, 59, 0.06);
+      border-radius: 0 4px 4px 0;
+    }
+
+    .modal-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.4rem;
+    }
+
+    .tag-chip {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--gold-dim);
+      border: 1px solid rgba(212, 184, 134, 0.22);
+      padding: 0.25rem 0.6rem;
+      border-radius: 3px;
+    }
+
+    .modal-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border-subtle);
+      gap: 0.8rem;
+    }
+
+    .btn-ghost {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      padding: 0.6rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .btn-ghost:hover {
+      color: var(--text-main);
+      border-color: var(--gold-dim);
+    }
+
+    /* Footer sutil */
+    footer {
+      text-align: center;
+      margin-top: 2.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: rgba(154, 146, 137, 0.55);
+      letter-spacing: 0.1em;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .entry-frame {
+        padding: 2.4rem 1.6rem;
+      }
+      .top-bar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .progress-widget {
+        text-align: left;
+        width: 100%;
+      }
+      .modal-panel {
+        padding: 2rem 1.4rem;
+      }
+      .modal-nav {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .btn-ghost {
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fondo ambiental sutil -->
+  <canvas id="ambient-canvas"></canvas>
+  <div class="vignette"></div>
+
+  <!-- Pantalla Inicial (Primer click) -->
+  <section id="entry-screen" aria-label="Portada del archivo">
+    <div class="entry-frame">
+      <span class="entry-tag">Archivo Personal &bull; Índice Cerrado</span>
+      <h1 class="entry-title">Sobre mí</h1>
+      <p class="entry-subtitle">Siete fragmentos breves. Nada se revela de golpe; cada clic abre una parte distinta.</p>
+      <button id="btn-enter" class="btn-primary">Abrir archivo</button>
+    </div>
+  </section>
+
+  <!-- Vista Principal -->
+  <main id="app" class="app-container" aria-hidden="true">
+    <header class="top-bar">
+      <div class="identity-block">
+        <span class="eyebrow">&#9670; Archivo Personal</span>
+        <h1>Fragmentos &amp; Gustos</h1>
+        <p class="identity-meta">Hombre &bull; Lectura interactiva &bull; Sin rastreadores</p>
+      </div>
+      <div class="progress-widget">
+        <div id="progress-label" class="progress-label">0 / 7 secciones descubiertas</div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </header>
+
+    <p class="grid-intro">Selecciona cualquier tarjeta para desplegar su nota.</p>
+
+    <section id="cards-grid" class="cards-grid" aria-label="Secciones del archivo"></section>
+
+    <section id="epilogue-bar" class="epilogue-bar">
+      <p id="epilogue-text" class="epilogue-text">Explora las 7 secciones para desbloquear la nota final.</p>
+      <button id="btn-epilogue" class="btn-primary">Leer nota final</button>
+    </section>
+
+    <footer>
+      Hecho en un solo archivo &bull; Privado y ligero
+    </footer>
+  </main>
+
+  <!-- Modal de lectura interactiva -->
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <article class="modal-panel">
+      <button id="modal-close" class="modal-close" aria-label="Cerrar">&times;</button>
+      <div id="modal-kicker" class="modal-kicker"></div>
+      <h2 id="modal-title" class="modal-title"></h2>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-tags" class="modal-tags"></div>
+      <div class="modal-nav">
+        <button id="btn-prev" class="btn-ghost">&larr; Anterior</button>
+        <button id="btn-next" class="btn-ghost">Siguiente &rarr;</button>
+      </div>
+    </article>
+  </div>
+
+  <script>
+    /* =========================================
+       DATOS DE LAS 7 SECCIONES
+       ========================================= */
+    const sectionsData = [
+      {
+        id: "ado",
+        index: "01",
+        title: "Música — Ado",
+        hint: "Intensidad vocal y atmósferas nocturnas.",
+        kicker: "Frecuencia Nocturna",
+        paragraphs: [
+          "Soy fanático de Ado. Lo que me atrapa de su música no es solo la fuerza técnica, sino la crudeza emocional con la que interpreta cada canción: puede pasar de un susurro contenido a un grito desgarrado en cuestión de segundos.",
+          "Su rango vocal y la manera teatral en que transmite cada letra encajan perfecto con esas horas de la noche en las que uno solo quiere ponerse audífonos, apagar el ruido de afuera y sentir la música sin filtros."
+        ],
+        quote: "Hay voces que no se escuchan solo con el oído; se sienten como una descarga en el pecho.",
+        tags: ["Ado", "Rango vocal", "Nocturno", "Expresivo"]
+      },
+      {
+        id: "gaming",
+        index: "02",
+        title: "Minecraft & Blox Fruits",
+        hint: "Dos ritmos distintos: calma y progresión.",
+        kicker: "Mundos Digitales",
+        paragraphs: [
+          "Me muevo entre dos juegos muy distintos según el ánimo. Por un lado está Minecraft: construir sin prisa, explorar paisajes infinitos y tener un espacio donde el tiempo no corre ni exige nada.",
+          "Por el otro, Blox Fruits: acción directa, mejorar habilidades, avanzar de nivel y esa sensación constante de progresión que te mantiene buscando el siguiente reto."
+        ],
+        quote: "A veces hace falta levantar un refugio en silencio; otras, entrar directo al combate.",
+        tags: ["Minecraft", "Blox Fruits", "Exploración", "Progresión"]
+      },
+      {
+        id: "filosofia",
+        index: "03",
+        title: "Filosofía",
+        hint: "Cuestionar lo evidente y pensar a fondo.",
+        kicker: "Pensamiento Crítico",
+        paragraphs: [
+          "Me interesa pensar más allá de lo superficial. La filosofía es ese ejercicio de desarmar ideas que la mayoría da por sentadas, hacer preguntas incómodas y mirar el sentido de las cosas desde distintos ángulos.",
+          "Más que memorizar autores, me atrae lo que se queda resonando sobre la condición humana, la libertad, el absurdo y las decisiones que nos definen."
+        ],
+        quote: "Las mejores preguntas no siempre buscan una respuesta rápida; buscan despertar criterio.",
+        tags: ["Filosofía", "Condición humana", "Cuestionar", "Sentido"]
+      },
+      {
+        id: "poesia",
+        index: "04",
+        title: "Poesía",
+        hint: "Palabras con peso, ritmo y estética.",
+        kicker: "Tinta & Silencio",
+        paragraphs: [
+          "Disfruto tanto leer como escribir poesía. Hay algo especial en decir mucho con muy pocas palabras, cuidando el ritmo, la imagen y el peso exacto de cada verso.",
+          "Para mí no es solo un adorno literario: es una forma de darle estética a lo que se piensa y se siente cuando el lenguaje cotidiano se queda corto."
+        ],
+        quote: "Cuando una frase tiene el peso justo, no hace falta explicarla.",
+        tags: ["Poesía", "Escritura", "Estética", "Sentimiento"]
+      },
+      {
+        id: "anime-manga",
+        index: "05",
+        title: "Anime & Manga",
+        hint: "Arcos de personajes y narrativas visuales.",
+        kicker: "Ficción Visual",
+        paragraphs: [
+          "Me gustan el anime y el manga por su capacidad para contar historias visualmente poderosas. Un buen arco de personaje, una viñeta bien compuesta o un silencio bien medido pueden dejar huella por mucho tiempo.",
+          "Prefiero las narrativas que se atreven a explorar conflictos reales, evolución moral y atmósferas que se quedan dando vueltas en la cabeza después de terminar el capítulo."
+        ],
+        quote: "Una gran historia no termina en la última página; sigue creciendo en la memoria.",
+        tags: ["Anime", "Manga", "Narrativa", "Personajes"]
+      },
+      {
+        id: "dark-romance",
+        index: "06",
+        title: "Dark Romance & Enemies to Lovers",
+        hint: "Tensión narrativa y choques intensos.",
+        kicker: "Lectura Oscura",
+        paragraphs: [
+          "En los libros me atraen especialmente el dark romance y el tropo enemies to lovers. Me interesa esa tensión narrativa donde los personajes tienen aristas, contradicciones y una atmósfera mucho más densa que la de un romance convencional.",
+          "Ese choque inicial que poco a poco se transforma en algo intenso —entre desconfianza, deseo y evolución— hace que cada diálogo se sienta cargado de intención."
+        ],
+        quote: "No hay nada más adictivo en la ficción que dos voluntades chocando antes de ceder.",
+        tags: ["Dark Romance", "Enemies to Lovers", "Libros", "Tensión"]
+      },
+      {
+        id: "4chan",
+        index: "07",
+        title: "4chan",
+        hint: "Una esquina de internet sin filtros.",
+        kicker: "Archivo de Red",
+        paragraphs: [
+          "También uso 4chan de forma puntual. De manera honesta y sin darle muchas vueltas: es simplemente una esquina de internet distinta, anónima y sin los filtros artificiales de las redes tradicionales.",
+          "Entre su humor absurdo, discusiones directas y cultura propia de internet, forma parte del mapa de lugares por los que suelo pasar."
+        ],
+        quote: "Un rincón caótico de la red, visto con distancia y criterio.",
+        tags: ["4chan", "Internet", "Sin filtros", "Humor"]
+      }
+    ];
+
+    const epilogueData = {
+      index: "FIN",
+      title: "Nota final",
+      kicker: "Archivo Completado",
+      paragraphs: [
+        "Si llegaste hasta aquí, ya recorriste las siete piezas de este pequeño archivo. No pretende definirlo todo, sino mostrar con honestidad los intereses, historias y atmósferas que suelo frecuentar.",
+        "Gracias por tomarte el tiempo de abrir cada fragmento."
+      ],
+      quote: "Al final, lo que nos gusta también es una forma de presentarnos sin hablar demasiado.",
+      tags: ["7 / 7 Descubiertos", "Cierre"]
+    };
+
+    /* =========================================
+       ESTADO Y REFERENCIAS DEL DOM
+       ========================================= */
+    const discoveredSet = new Set();
+    let currentIndex = null;
+
+    const entryScreen = document.getElementById("entry-screen");
+    const btnEnter = document.getElementById("btn-enter");
+    const appContainer = document.getElementById("app");
+    const cardsGrid = document.getElementById("cards-grid");
+    const progressLabel = document.getElementById("progress-label");
+    const progressFill = document.getElementById("progress-fill");
+    const epilogueBar = document.getElementById("epilogue-bar");
+    const epilogueText = document.getElementById("epilogue-text");
+    const btnEpilogue = document.getElementById("btn-epilogue");
+
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    const modalClose = document.getElementById("modal-close");
+    const modalKicker = document.getElementById("modal-kicker");
+    const modalTitle = document.getElementById("modal-title");
+    const modalBody = document.getElementById("modal-body");
+    const modalTags = document.getElementById("modal-tags");
+    const btnPrev = document.getElementById("btn-prev");
+    const btnNext = document.getElementById("btn-next");
+
+    /* =========================================
+       RENDERIZADO DE TARJETAS
+       ========================================= */
+    function renderCards() {
+      cardsGrid.innerHTML = "";
+      sectionsData.forEach((sec, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "archive-card" + (discoveredSet.has(sec.id) ? " discovered" : "");
+        btn.setAttribute("type", "button");
+        btn.innerHTML = `
+          <div class="card-top">
+            <span class="card-index">N.º ${sec.index}</span>
+            <span class="card-status">${discoveredSet.has(sec.id) ? "Leído" : "Abrir"}</span>
+          </div>
+          <div>
+            <h3 class="card-title">${sec.title}</h3>
+            <p class="card-hint">${sec.hint}</p>
+          </div>
+        `;
+        btn.addEventListener("click", () => openSection(idx));
+        cardsGrid.appendChild(btn);
+      });
+    }
+
+    function updateProgress() {
+      const count = discoveredSet.size;
+      const total = sectionsData.length;
+      progressLabel.textContent = `${count} / ${total} secciones descubiertas`;
+      progressFill.style.width = `${(count / total) * 100}%`;
+
+      if (count === total) {
+        epilogueBar.classList.add("unlocked");
+        epilogueText.textContent = "Has descubierto las 7 secciones. La nota final está abierta.";
+      }
+    }
+
+    /* =========================================
+       APERTURA Y NAVEGACIÓN DEL MODAL
+       ========================================= */
+    function openModalContent(data, isEpilogue = false) {
+      modalKicker.textContent = `${data.index} • ${data.kicker}`;
+      modalTitle.textContent = data.title;
+
+      modalBody.innerHTML = data.paragraphs.map(p => `<p>${p}</p>`).join("");
+      if (data.quote) {
+        modalBody.innerHTML += `<blockquote class="modal-quote">${data.quote}</blockquote>`;
+      }
+
+      modalTags.innerHTML = data.tags.map(tag => `<span class="tag-chip">${tag}</span>`).join("");
+
+      btnPrev.style.display = isEpilogue ? "none" : "inline-block";
+      btnNext.style.display = isEpilogue ? "none" : "inline-block";
+
+      modalBackdrop.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function openSection(idx) {
+      currentIndex = idx;
+      const sec = sectionsData[idx];
+      if (!discoveredSet.has(sec.id)) {
+        discoveredSet.add(sec.id);
+        renderCards();
+        updateProgress();
+      }
+      openModalContent(sec, false);
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    /* Eventos principales */
+    btnEnter.addEventListener("click", () => {
+      entryScreen.classList.add("hidden");
+      appContainer.classList.add("visible");
+      appContainer.setAttribute("aria-hidden", "false");
+    });
+
+    modalClose.addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    btnPrev.addEventListener("click", () => {
+      const nextIdx = (currentIndex - 1 + sectionsData.length) % sectionsData.length;
+      openSection(nextIdx);
+    });
+
+    btnNext.addEventListener("click", () => {
+      const nextIdx = (currentIndex + 1) % sectionsData.length;
+      openSection(nextIdx);
+    });
+
+    btnEpilogue.addEventListener("click", () => {
+      if (discoveredSet.size === sectionsData.length) {
+        openModalContent(epilogueData, true);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!modalBackdrop.classList.contains("open")) return;
+      if (e.key === "Escape") closeModal();
+    });
+
+    /* Inicialización */
+    renderCards();
+    updateProgress();
+
+    /* =========================================
+       PARTÍCULAS AMBIENTALES (Ligero para móvil)
+       ========================================= */
+    const canvas = document.getElementById("ambient-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    let w = 0, h = 0;
+
+    function resizeCanvas() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+
+    function initParticles() {
+      particles = [];
+      const count = window.innerWidth < 600 ? 22 : 42;
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.5 + 0.5,
+          vx: (Math.random() - 0.5) * 0.18,
+          vy: (Math.random() - 0.5) * 0.18 - 0.08,
+          alpha: Math.random() * 0.45 + 0.12
+        });
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0) p.x = w;
+        if (p.x > w) p.x = 0;
+        if (p.y < 0) p.y = h;
+        if (p.y > h) p.y = 0;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(212, 184, 134, ${p.alpha})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      initParticles();
+    });
+
+    window.onload = function () {
+      resizeCanvas();
+      initParticles();
+      animateParticles();
+    };
+  </script>
+</body>
+</html>
